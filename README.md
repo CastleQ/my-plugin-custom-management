@@ -14,6 +14,7 @@ CastleQ 개인용 **Claude 플러그인·스킬 공통 관리 리포**입니다.
 my-plugin-custom-management/
 ├── .claude-plugin/
 │   └── marketplace.json        # 진열장 목록: 이 리포가 제공하는 플러그인 목록
+├── basket.md                   # 내 바구니: 기본 셋팅과 자주 쓰는 프롬프트
 ├── plugins/
 │   ├── common/                 # 항상 켜두는 공통 플러그인 (모든 세션에 적용)
 │   │   └── session-briefing/   # 세션 시작 시 적용된 플러그인 목록을 첫 답변에 표로 보여주는 플러그인
@@ -35,7 +36,7 @@ my-plugin-custom-management/
 - **기준과 다를 때만** 문제 줄 + 표를 펼침: ⚠ 빠짐 / ⏸ 꺼짐 / 🔁 중복 / 🔄 버전 다름 / ➕ 기준에 없음 / 📄 개인 지침 다름·없음
 - **요청할 때**: "설치된 플러그인 보여줘" 또는 `/session-briefing:plugin-list` → 하는 일까지 들어간 전체 표
 - 기준 목록: `plugins/common/session-briefing/expected.json` (플러그인을 추가·삭제·버전 변경할 때 같이 고침)
-- 개인 지침 원본: `plugins/common/session-briefing/guidelines/CLAUDE.md` (실제 `~/.claude/CLAUDE.md`와 같은지 확인). 일반 대화(claude.ai)엔 이 파일이 없으므로 "개인 지침 대화 설정"으로 표시하고 문제로 치지 않음(준비 스크립트가 쓰는 `~/.claude/settings.json` 언어 설정이 없으면 일반 대화로 판단) — 그쪽 지침은 claude.ai 설정의 개인 선호에 넣음
+- 개인 지침 원본: `plugins/common/session-briefing/guidelines/CLAUDE.md` (실제 `~/.claude/CLAUDE.md`와 같은지 확인). 일반 대화(claude.ai)엔 이 파일이 없으므로 "개인 지침 대화 설정"으로 표시하고 문제로 치지 않음(준비 스크립트가 쓰는 `~/.claude/settings.json` 언어 설정이 없으면 일반 대화로 판단) — 그쪽 지침은 claude.ai 설정의 Instructions에 넣음
 - 앱 기본 내장 플러그인(`@builtin`)은 비교와 표에서 제외
 - 출처 표시: 계정 연동(`synced`) / 환경 자동설치(`session`) / 이 리포 전용(`project`) / 이 리포(나만)(`local`) / 내 PC 설정(`user`) / 관리자 지정(`managed`)
 - 상시 토큰: `claude plugin details`의 Always-on 추정치. 세션 시작 훅이 끼워 넣는 글은 포함되지 않아 실제 부담은 더 큼.
@@ -46,12 +47,20 @@ my-plugin-custom-management/
 
 | | 클라우드 작업 세션 | 일반 대화(폰·웹) |
 | :- | :- | :- |
-| 답변 규칙 | 개인 지침 원본을 준비 스크립트가 자동으로 받아 씀 | claude.ai 설정의 개인 선호에 **직접 붙여넣기** |
-| 지난 작업 | 시작 훅이 그 리포의 `sessions/` 최근 기록을 알려주고, 이어지는 요청이면 Claude가 먼저 읽음 → `📒 이어받음: 파일이름` | claude.ai의 메모리·지난 대화 검색 기능이 담당 |
+| 답변 규칙 | 개인 지침 원본을 준비 스크립트가 자동으로 받아 씀 | claude.ai 설정 → Your Claude(예전 화면은 Account) → Instructions에 **직접 붙여넣기** |
+| 지난 작업 | 시작 훅이 그 리포의 `sessions/`·`docs/sessions/` 최근 기록을 알려주고, 이어지는 요청이면 Claude가 먼저 읽음 → `📒 이어받음: 파일이름` | claude.ai의 메모리·지난 대화 검색 기능이 담당 |
 
 - 일반 대화에 붙여넣을 내용: 개인 지침 원본의 "언어"부터 "답변 방식"까지("작업 종료 질문"부터는 작업 세션용이라 제외). 원본의 이 부분을 바꾸면 다시 붙여넣어야 함(자동 확인 불가).
+- 기록을 다른 리포에 두는 프로젝트(PG+ → BOTC-project-note)는 자동으로 못 찾음. 그 리포의 CLAUDE.md에 위치를 적어 둘 것.
 - 기록은 "작업 종료"라고 해야 생김. 그냥 닫은 세션은 이어받을 기록이 없음.
 - 이 리포는 공개 → 개인 사정·비밀은 지침이나 기록에 쓰지 않음.
+
+## 내 바구니 (basket.md)
+
+지침·새 프로젝트 기본 셋팅·자주 쓰는 프롬프트를 모아 둔 파일. main에 병합하면 모든 세션에 바로 반영.
+
+- "바구니 보여줘" / "기본 셋팅 해줘" / "업데이트 소식"처럼 프롬프트 이름 / "바구니에 담아줘: …"
+- 입구: session-briefing의 `basket` 스킬. 프롬프트를 추가하면 스킬 설명의 이름 목록에도 넣어야 이름만으로 불림(안 넣으면 "바구니에서 …"라고 부르면 됨)
 
 ## 꺼내 쓰는 도구 (optional)
 
@@ -104,4 +113,4 @@ my-plugin-custom-management/
 - 2026-11-09: 폰 일반 대화에서 0.5.2 브리핑 한 줄(개인 지침 대화 설정) 확인. 명령 실행 없는 대화엔 브리핑이 안 나오는 것 확인(정상). **이번 작업 완료.**
 - 2026-11-12: 개인 지침 — "작업 종료/끝" 명령이면 작업 기록·CLAUDE.md 정리를 묻지 않고 바로 실행, Claude가 스스로 판단할 때만 묻기.
 - 2026-11-18: all-about-botc(내 리포 CastleQ/All_about_BOTC의 플러그인)를 공통으로 등록. 일반 대화에서도 botc-homebrew-design 등 시계피 스킬을 쓰기 위함. 상시 약 148토큰. 내 리포라 sha 고정 없이 최신판 추종. **웹 claude.ai에서 켜고 새 세션에서 확인 필요.**
-- 2026-12-23: 0.6.0 — 지난 작업 이어받기(`sessions/` 최근 기록 안내) 추가, 기본 내장 플러그인 7개를 비교에서 제외, manager-report-pdf를 기준에 추가. `botc-script-analysis` 단독판은 all-about-botc 안의 것과 겹치는 이전 판이라 계속 "기준에 없음"으로 표시됨 → **웹 claude.ai에서 끄기 필요.** 새 세션에서 이어받기 확인 필요.
+- 2026-12-23: 0.6.0 — 지난 작업 이어받기(`sessions/` 최근 기록 안내)와 내 바구니(`basket.md` + `basket` 스킬) 추가, 기본 내장 플러그인 7개를 비교에서 제외, manager-report-pdf를 기준에 추가. `botc-script-analysis` 단독판은 all-about-botc 안의 것과 겹치는 이전 판이라 계속 "기준에 없음"으로 표시됨 → **웹 claude.ai에서 끄기 필요.** 새 세션에서 이어받기 확인 필요.
