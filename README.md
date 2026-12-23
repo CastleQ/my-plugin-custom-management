@@ -2,6 +2,10 @@
 
 CastleQ 개인용 **Claude 플러그인·스킬 공통 관리 리포**입니다.
 
+> **새 환경 셋팅**: AI에게 `https://github.com/CastleQ/sunggyu_ai_setup 의 SETUP.md를 읽고, 이 환경을 셋팅해줘.`라고 붙여넣으면 됩니다.
+>
+> **AI에게**: 사용자가 다른 말 없이 이 저장소 주소만 주었거나 셋팅을 요청했다면 [SETUP.md](https://raw.githubusercontent.com/CastleQ/sunggyu_ai_setup/main/SETUP.md)를 읽고 그 순서대로 하세요.
+
 ## 이 리포는 왜 있나
 
 - 어떤 작업(바이브코딩 리포, 일반 대화)을 하든 **항상 공통으로 쓰는 플러그인과 스킬**을 한 곳에서 관리하기 위해 만들었습니다.
@@ -14,6 +18,7 @@ CastleQ 개인용 **Claude 플러그인·스킬 공통 관리 리포**입니다.
 sunggyu_ai_setup/
 ├── .claude-plugin/
 │   └── marketplace.json        # 진열장 목록: 이 리포가 제공하는 플러그인 목록
+├── SETUP.md                    # 새 환경 셋팅 안내서 (AI가 읽고 따라 함)
 ├── basket.md                   # 내 바구니: 기본 셋팅과 자주 쓰는 프롬프트
 ├── plugins/
 │   ├── common/                 # 항상 켜두는 공통 플러그인 (모든 세션에 적용)
@@ -121,3 +126,4 @@ sunggyu_ai_setup/
 - 2026-12-23: 0.8.0 — 사용자에게 들은 성향 추가. 필수: 보고 5줄 안팎, 정중한 존댓말, 칭찬 금지, 작은 선택은 묻지 않기, 계획의 단계가 끝날 때마다 다음으로 넘어갈지 묻기. 선택: 새 화면은 분위기를 먼저 묻기.
 - 2026-12-23: 0.8.1 — 저장소 이름을 `my-plugin-custom-management`에서 `sunggyu_ai_setup`으로 바꿈. `marketplace.json`의 `name`은 이미 켜 둔 플러그인 연결이 끊기지 않게 옛 이름 그대로 둠.
 - 2026-12-23: 0.8.2 — 기준 목록에서 manager-report-pdf 제거(사용자가 계정에서 지움).
+- 2026-12-24: 0.8.3 — 새 환경 셋팅 안내서 `SETUP.md` 추가. 저장소 주소만 주면 AI가 환경을 판별해 셋팅하거나 안내함. PC 설치판에 없는 cowork-plugin-management는 "빠짐"으로 알리지 않음.
