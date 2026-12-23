@@ -34,7 +34,7 @@
 | All about BOTC | 시계피 Claude 플러그인(룰·시트 분석·홈브류·퀴즈) | `All_about_BOTC` | PG+와 같음 |
 | 서번트 생성기 | 서번트 명제 생성 페이지 | `BOTC-Savant-generator` | PG+와 같음 |
 | 기억상실자 생성기 | 기억상실자 능력 생성 페이지 | `BOTC-Amnesiac-Abilities-Generator` | PG+와 같음 |
-| 홀덤 정산기 | 홀덤 바인·칩 정산 페이지 | `Buy-in-Counter` | 정해진 곳 없음 |
+| 홀덤 정산기 | 홀덤 바인·칩 정산 페이지 | `Buy-in-Counter` | `sessions/` |
 | 프리플랍 트레이너(가칭) | 프리플랍 GTO 공부·복기 사이트 | `preflop-GTO` | `docs/superpowers/`(계획·설계) |
 | 쓰스로, 엔빵봇 | 정산 앱 | `nbbang-bot` | `작업세션기록_YY-MM.md` |
 | 쉽쉽알람 | 윈도우 알람 프로그램 | `ShifShifAlarm` | `plan.md` |
