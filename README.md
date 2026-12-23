@@ -80,7 +80,6 @@ sunggyu_ai_setup/
 | all-about-botc | 이 진열장 → 웹 claude.ai에서 켬 | 고정 안 함 — 내 리포(CastleQ/All_about_BOTC)라 main 최신판을 따라감 |
 | claude-md-management | 웹 claude.ai "탐색"(Anthropic 공식 목록)에서 켬 — 공식 이름이라 개인 진열장에 못 올림 | 고정 불가, 바뀌면 브리핑이 알림 |
 | cowork-plugin-management | 계정 기본 제공 | 따지지 않음 |
-| manager-report-pdf | claude.ai 계정에 직접 올린 스킬 | 따지지 않음 |
 | 개인 지침(CLAUDE.md) | 클라우드 환경 준비 스크립트가 이 리포의 원본을 받아 씀 | main 기준 |
 
 ## 연결 방법
@@ -121,3 +120,4 @@ sunggyu_ai_setup/
 - 2026-12-23: 0.7.2 — 필수 지침에 "여러 뜻으로 읽힐 수 있는 문장 금지, 위치와 원문을 함께 적기" 추가.
 - 2026-12-23: 0.8.0 — 사용자에게 들은 성향 추가. 필수: 보고 5줄 안팎, 정중한 존댓말, 칭찬 금지, 작은 선택은 묻지 않기, 계획의 단계가 끝날 때마다 다음으로 넘어갈지 묻기. 선택: 새 화면은 분위기를 먼저 묻기.
 - 2026-12-23: 0.8.1 — 저장소 이름을 `my-plugin-custom-management`에서 `sunggyu_ai_setup`으로 바꿈. `marketplace.json`의 `name`은 이미 켜 둔 플러그인 연결이 끊기지 않게 옛 이름 그대로 둠.
+- 2026-12-23: 0.8.2 — 기준 목록에서 manager-report-pdf 제거(사용자가 계정에서 지움).
