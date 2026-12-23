@@ -6,6 +6,7 @@
     "ponytail": { "version": "5.3.3", "why": "최소한으로 만들기" },
     "claude-md-management": { "version": "1.0.0", "why": "지침 파일 정리" },
     "cowork-plugin-management": { "version": null, "why": "플러그인 만들기 (계정 기본 제공)" },
-    "all-about-botc": { "version": null, "why": "시계피 룰·홈브류 설계 (내 리포, 최신판 추종)" }
+    "all-about-botc": { "version": null, "why": "시계피 룰·홈브류 설계 (내 리포, 최신판 추종)" },
+    "manager-report-pdf": { "version": null, "why": "상급자 보고서 PDF (계정에 직접 올린 스킬)" }
   }
 }
