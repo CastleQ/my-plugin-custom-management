@@ -4,7 +4,7 @@
 //       node briefing.mjs --selftest
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +40,23 @@ export function diagnose(list, expected) {
   return issues;
 }
 
+// sessions/ 파일 이름들 중 가장 최근 날짜의 작업 기록. 같은 날 여러 개면 선후를 알 수 없어 모두 돌려준다.
+export function latestRecords(names) {
+  const dated = names.filter(n => /^\d{4}-\d{2}-\d{2}-.+\.md$/.test(n)).sort();
+  const day = dated.at(-1)?.slice(0, 10);
+  return dated.filter(n => n.startsWith(day));
+}
+
+// 새 세션이 지난 작업을 이어받도록 기록 위치만 알려준다(내용은 필요할 때만 읽어 토큰을 아낀다).
+function printRecords() {
+  let names;
+  // shortcut: 세션을 연 리포 하나의 sessions/만 봄, 여러 리포를 한 세션에 묶어 쓰게 되면 확장.
+  try { names = readdirSync(join(process.env.CLAUDE_PROJECT_DIR ?? process.cwd(), 'sessions')); } catch { return; }
+  const latest = latestRecords(names);
+  if (latest.length) console.log(`\n[지난 작업] 이 리포의 최근 작업 기록: ${latest.map(n => `sessions/${n}`).join(', ')}
+이전 작업과 이어지는 요청이면 답하기 전에 읽고 결정 사항·남은 일을 이어받을 것(사용자에게 다시 묻지 않기). 기록은 작성 당시 상태이므로 현재 파일과 다르면 현재를 따를 것. 읽었으면 답변에 "📒 이어받음: 파일이름" 한 줄을 붙일 것.`);
+}
+
 function guidelineStatus() {
   const want = readFileSync(join(ROOT, 'guidelines', 'CLAUDE.md'), 'utf8').trimEnd();
   let have;
@@ -64,8 +81,9 @@ async function cost(name) {
 async function main(full) {
   const expected = JSON.parse(readFileSync(join(ROOT, 'expected.json'), 'utf8')).plugins;
   const { stdout } = await run('claude', ['plugin', 'list', '--json'], { encoding: 'utf8', timeout: 15000 });
-  const list = JSON.parse(stdout);
-  if (!Array.isArray(list)) throw new Error('not an array');
+  const all = JSON.parse(stdout);
+  if (!Array.isArray(all)) throw new Error('not an array');
+  const list = all.filter(p => !String(p.id).endsWith('@builtin')); // 앱 기본 내장은 사용자가 관리하는 도구가 아님
   const names = list.map(p => String(p.id).split('@')[0]);
   const costs = await Promise.all(names.map(cost));
   const total = costs.reduce((s, c, i) => s + (list[i].enabled === false ? 0 : c ?? 0), 0);
@@ -107,7 +125,11 @@ if (process.argv[2] === '--selftest') {
     { id: 'a@inline', scope: 'session', version: '2.0' }, { id: 'a@synced', scope: 'synced', version: '1.0' },
     { id: 'b@x', scope: 'synced', enabled: false }, { id: 'z@x', scope: 'synced' },
   ], exp), ['🔁 중복: a (환경 자동설치 + 계정 연동)', '🔄 버전 다름: a 기준 1.0 → 실제 2.0', '⏸ 꺼짐: b', '⚠ 빠짐: c', '➕ 기준에 없음: z']);
+  assert.deepEqual(latestRecords(['2026-11-09-a.md', '2026-12-01-c.md', 'README.md', '2026-12-01-b.md', '2026-12-31-x.txt']), ['2026-12-01-b.md', '2026-12-01-c.md']);
+  assert.deepEqual(latestRecords(['README.md']), []);
   console.log('selftest ok');
 } else {
-  main(process.argv[2] === '--full').catch(() => console.log(FAIL));
+  const full = process.argv[2] === '--full';
+  await main(full).catch(() => console.log(FAIL));
+  if (!full) printRecords();
 }

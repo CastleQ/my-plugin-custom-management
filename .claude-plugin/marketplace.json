@@ -10,7 +10,7 @@
     {
       "name": "session-briefing",
       "source": "./plugins/common/session-briefing",
-      "description": "세션 시작 시 적용된 플러그인 목록을 첫 답변 맨 위에 표로 보여줌",
+      "description": "세션 시작 시 적용된 플러그인 목록을 첫 답변 맨 위에 보여주고, 지난 작업 기록을 이어받게 함",
       "category": "common"
     },
     {

@@ -36,10 +36,22 @@ my-plugin-custom-management/
 - **요청할 때**: "설치된 플러그인 보여줘" 또는 `/session-briefing:plugin-list` → 하는 일까지 들어간 전체 표
 - 기준 목록: `plugins/common/session-briefing/expected.json` (플러그인을 추가·삭제·버전 변경할 때 같이 고침)
 - 개인 지침 원본: `plugins/common/session-briefing/guidelines/CLAUDE.md` (실제 `~/.claude/CLAUDE.md`와 같은지 확인). 일반 대화(claude.ai)엔 이 파일이 없으므로 "개인 지침 대화 설정"으로 표시하고 문제로 치지 않음(준비 스크립트가 쓰는 `~/.claude/settings.json` 언어 설정이 없으면 일반 대화로 판단) — 그쪽 지침은 claude.ai 설정의 개인 선호에 넣음
+- 앱 기본 내장 플러그인(`@builtin`)은 비교와 표에서 제외
 - 출처 표시: 계정 연동(`synced`) / 환경 자동설치(`session`) / 이 리포 전용(`project`) / 이 리포(나만)(`local`) / 내 PC 설정(`user`) / 관리자 지정(`managed`)
 - 상시 토큰: `claude plugin details`의 Always-on 추정치. 세션 시작 훅이 끼워 넣는 글은 포함되지 않아 실제 부담은 더 큼.
 - 세션 **처음 시작할 때만** 실행(이어하기 제외). 실패하면 "플러그인 목록을 가져오지 못함" 한 줄.
 - 일반 대화(claude.ai·폰)에서는 **명령을 실행하는 대화에서만** 나옴(실행 환경이 켜질 때 돌기 때문). "안녕" 같은 대화엔 안 나오는 게 정상.
+
+## 맥락 이어받기 (어디서 무엇이 적용되나)
+
+| | 클라우드 작업 세션 | 일반 대화(폰·웹) |
+| :- | :- | :- |
+| 답변 규칙 | 개인 지침 원본을 준비 스크립트가 자동으로 받아 씀 | claude.ai 설정의 개인 선호에 **직접 붙여넣기** |
+| 지난 작업 | 시작 훅이 그 리포의 `sessions/` 최근 기록을 알려주고, 이어지는 요청이면 Claude가 먼저 읽음 → `📒 이어받음: 파일이름` | claude.ai의 메모리·지난 대화 검색 기능이 담당 |
+
+- 일반 대화에 붙여넣을 내용: 개인 지침 원본의 "언어"부터 "답변 방식"까지("작업 종료 질문"부터는 작업 세션용이라 제외). 원본의 이 부분을 바꾸면 다시 붙여넣어야 함(자동 확인 불가).
+- 기록은 "작업 종료"라고 해야 생김. 그냥 닫은 세션은 이어받을 기록이 없음.
+- 이 리포는 공개 → 개인 사정·비밀은 지침이나 기록에 쓰지 않음.
 
 ## 꺼내 쓰는 도구 (optional)
 
@@ -59,6 +71,7 @@ my-plugin-custom-management/
 | all-about-botc | 이 진열장 → 웹 claude.ai에서 켬 | 고정 안 함 — 내 리포(CastleQ/All_about_BOTC)라 main 최신판을 따라감 |
 | claude-md-management | 웹 claude.ai "탐색"(Anthropic 공식 목록)에서 켬 — 공식 이름이라 개인 진열장에 못 올림 | 고정 불가, 바뀌면 브리핑이 알림 |
 | cowork-plugin-management | 계정 기본 제공 | 따지지 않음 |
+| manager-report-pdf | claude.ai 계정에 직접 올린 스킬 | 따지지 않음 |
 | 개인 지침(CLAUDE.md) | 클라우드 환경 준비 스크립트가 이 리포의 원본을 받아 씀 | main 기준 |
 
 ## 연결 방법
@@ -91,3 +104,4 @@ my-plugin-custom-management/
 - 2026-11-09: 폰 일반 대화에서 0.5.2 브리핑 한 줄(개인 지침 대화 설정) 확인. 명령 실행 없는 대화엔 브리핑이 안 나오는 것 확인(정상). **이번 작업 완료.**
 - 2026-11-12: 개인 지침 — "작업 종료/끝" 명령이면 작업 기록·CLAUDE.md 정리를 묻지 않고 바로 실행, Claude가 스스로 판단할 때만 묻기.
 - 2026-11-18: all-about-botc(내 리포 CastleQ/All_about_BOTC의 플러그인)를 공통으로 등록. 일반 대화에서도 botc-homebrew-design 등 시계피 스킬을 쓰기 위함. 상시 약 148토큰. 내 리포라 sha 고정 없이 최신판 추종. **웹 claude.ai에서 켜고 새 세션에서 확인 필요.**
+- 2026-12-23: 0.6.0 — 지난 작업 이어받기(`sessions/` 최근 기록 안내) 추가, 기본 내장 플러그인 7개를 비교에서 제외, manager-report-pdf를 기준에 추가. `botc-script-analysis` 단독판은 all-about-botc 안의 것과 겹치는 이전 판이라 계속 "기준에 없음"으로 표시됨 → **웹 claude.ai에서 끄기 필요.** 새 세션에서 이어받기 확인 필요.
