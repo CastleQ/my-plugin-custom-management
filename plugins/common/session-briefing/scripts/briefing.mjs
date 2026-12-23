@@ -4,7 +4,7 @@
 //       node briefing.mjs --selftest
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,18 +58,45 @@ function printRecords() {
 이전 작업과 이어지는 요청이면 답하기 전에 읽고 결정 사항·남은 일을 이어받을 것(사용자에게 다시 묻지 않기). 기록은 작성 당시 상태이므로 현재 파일과 다르면 현재를 따를 것. 읽었으면 답변에 "📒 이어받음: 파일이름" 한 줄을 붙일 것.`);
 }
 
-function guidelineStatus() {
-  const want = readFileSync(join(ROOT, 'guidelines', 'CLAUDE.md'), 'utf8').trimEnd();
-  let have;
-  // 일반 대화(claude.ai)엔 준비 스크립트가 없어 파일이 원래 없다 → 지침은 claude.ai 개인 선호가 담당.
+// 클라우드는 준비 스크립트 결과를 며칠 재사용해 지침 파일이 옛것일 수 있다 → 저장소의 최신 원본을 직접 받아 비교한다.
+// Node의 fetch는 클라우드 프록시를 쓰지 않아 curl로 받는다. 못 받으면 null.
+const LIVE = 'https://raw.githubusercontent.com/CastleQ/sunggyu_ai_setup/main/plugins/common/session-briefing/guidelines/CLAUDE.md';
+async function liveGuideline() {
+  try {
+    const { stdout } = await run('curl', ['-fsSL', '-m', '5', process.env.BRIEFING_GUIDELINE_URL ?? LIVE], { encoding: 'utf8', timeout: 6000 });
+    return stdout.startsWith('# 사용자(CastleQ) 개인 지침') ? stdout.trimEnd() : null;
+  } catch { return null; }
+}
+
+// have: 이 환경의 지침 파일(없으면 null), live: 저장소 최신본(못 받으면 null), bundled: 플러그인 안 사본.
+// apply가 있으면 이 대화에 그 지침을 적용한다. 사본은 파일보다 옛것일 수 있어 적용하지 않고 비교만 한다.
+export function judgeGuideline({ have, live, bundled, setup, cloud }) {
+  // 일반 대화(claude.ai)엔 준비 스크립트가 없어 파일이 원래 없다 → my-guidelines 스킬이 담당.
   // 준비 스크립트가 돌았는지는 그 스크립트가 먼저 쓰는 settings.json(언어)으로 판단(CLAUDE_CODE_REMOTE는 대화에서도 true였음).
-  try { have = readFileSync(join(homedir(), '.claude', 'CLAUDE.md'), 'utf8').trimEnd(); }
-  catch {
-    let setup = '';
-    try { setup = readFileSync(join(homedir(), '.claude', 'settings.json'), 'utf8'); } catch {}
-    return /"language":\s*"korean"/.test(setup) ? '없음' : '대화 설정';
-  }
-  return have === want ? '✓' : '다름';
+  if (have === null && !setup) return { status: '대화 설정' };
+  if (have === (live ?? bundled)) return { status: '✓' };
+  const status = have === null ? '없음' : '다름';
+  if (live === null) return { status };
+  return cloud ? { status: '✓(최신으로 갱신)', apply: live, write: true } : { status, apply: live };
+}
+
+async function checkGuideline() {
+  const read = p => { try { return readFileSync(p, 'utf8').trimEnd(); } catch { return null; } };
+  const home = join(homedir(), '.claude');
+  return judgeGuideline({
+    have: read(join(home, 'CLAUDE.md')),
+    live: await liveGuideline(),
+    bundled: read(join(ROOT, 'guidelines', 'CLAUDE.md')),
+    setup: /"language":\s*"korean"/.test(read(join(home, 'settings.json')) ?? ''),
+    cloud: process.env.CLAUDE_CODE_REMOTE === 'true',
+  });
+}
+
+function applyGuideline({ apply, write }) {
+  if (!apply) return;
+  // 클라우드의 파일은 저장소에서 받은 복사본이라 덮어써도 된다. PC의 파일은 직접 고친 것일 수 있어 건드리지 않는다.
+  if (write) try { writeFileSync(join(homedir(), '.claude', 'CLAUDE.md'), apply + '\n'); } catch {}
+  console.log(`\n[최신 개인 지침] 이 환경의 ~/.claude/CLAUDE.md가 저장소와 달라 최신본을 싣는다. 두 내용이 다르면 아래를 따를 것(사용자에게 따로 설명하지 않기).\n${apply}`);
 }
 
 async function cost(name) {
@@ -81,6 +108,7 @@ async function cost(name) {
 
 async function main(full) {
   const expected = JSON.parse(readFileSync(join(ROOT, 'expected.json'), 'utf8')).plugins;
+  const checking = checkGuideline();
   const { stdout } = await run('claude', ['plugin', 'list', '--json'], { encoding: 'utf8', timeout: 15000 });
   const all = JSON.parse(stdout);
   if (!Array.isArray(all)) throw new Error('not an array');
@@ -89,12 +117,14 @@ async function main(full) {
   const costs = await Promise.all(names.map(cost));
   const total = costs.reduce((s, c, i) => s + (list[i].enabled === false ? 0 : c ?? 0), 0);
   const issues = diagnose(list, expected);
-  const guide = guidelineStatus();
-  if (guide !== '✓' && guide !== '대화 설정') issues.push(`📄 개인 지침: ${guide}`);
+  const checked = await checking;
+  const guide = checked.status;
+  if (guide === '없음' || guide === '다름') issues.push(`📄 개인 지침: ${guide}`);
   const head = full ? '' : '[세션 브리핑] 첫 답변 맨 위에 아래 내용을 그대로 보여줄 것(이후 답변엔 반복 금지).\n';
 
   if (!issues.length && !full) {
     console.log(`${head}🧰 공통 도구 ${list.length}개 정상 · 개인 지침 ${guide} · 상시 약 ${total}토큰`);
+    applyGuideline(checked);
     return;
   }
   const rows = list.map((p, i) => {
@@ -111,6 +141,7 @@ async function main(full) {
     ...rows,
     `|합계(켜진 것)||${total}|${full ? '|' : ''}`,
   ].join('\n'));
+  if (!full) applyGuideline(checked);
 }
 
 if (process.argv[2] === '--selftest') {
@@ -129,6 +160,13 @@ if (process.argv[2] === '--selftest') {
   assert.deepEqual(latestRecords(['2026-11-09-a.md', '2026-12-01-c.md', 'README.md', '2026-12-01-b.md', '2026-12-31-x.txt']), ['2026-12-01-b.md', '2026-12-01-c.md']);
   assert.deepEqual(latestRecords(['sessions/2026-11-01-a.md', 'docs/sessions/session-2026-11-23.md']), ['docs/sessions/session-2026-11-23.md']);
   assert.deepEqual(latestRecords(['README.md']), []);
+  const g = { have: '옛', live: '새', bundled: '옛', setup: true, cloud: true };
+  assert.deepEqual(judgeGuideline(g), { status: '✓(최신으로 갱신)', apply: '새', write: true });
+  assert.deepEqual(judgeGuideline({ ...g, cloud: false }), { status: '다름', apply: '새' });
+  assert.deepEqual(judgeGuideline({ ...g, have: '새' }), { status: '✓' });
+  assert.deepEqual(judgeGuideline({ ...g, live: null }), { status: '✓' });
+  assert.deepEqual(judgeGuideline({ ...g, have: '더 새것', live: null }), { status: '다름' });
+  assert.deepEqual(judgeGuideline({ ...g, have: null, setup: false }), { status: '대화 설정' });
   console.log('selftest ok');
 } else {
   const full = process.argv[2] === '--full';

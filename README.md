@@ -42,6 +42,7 @@ sunggyu_ai_setup/
 - **요청할 때**: "설치된 플러그인 보여줘" 또는 `/session-briefing:plugin-list` → 하는 일까지 들어간 전체 표
 - 기준 목록: `plugins/common/session-briefing/expected.json` (플러그인을 추가·삭제·버전 변경할 때 같이 고침)
 - 개인 지침 원본: `plugins/common/session-briefing/guidelines/CLAUDE.md` (실제 `~/.claude/CLAUDE.md`와 같은지 확인). 일반 대화(claude.ai)엔 이 파일이 없으므로 "개인 지침 대화 설정"으로 표시하고 문제로 치지 않음(준비 스크립트가 쓰는 `~/.claude/settings.json` 언어 설정이 없으면 일반 대화로 판단) — 그쪽 지침은 `my-guidelines` 스킬이 담당
+- 시작할 때 저장소의 최신 지침을 직접 받아 비교(클라우드는 준비 스크립트 결과를 며칠 재사용해 옛 지침이 남기 때문). 다르면 그 대화에 최신본을 싣고, 클라우드에서는 파일도 갱신해 `✓(최신으로 갱신)`으로 표시. PC 파일은 건드리지 않고 "다름"으로 알림. 인터넷이 안 되면 플러그인 안 사본과 비교만 함
 - 앱 기본 내장 플러그인(`@builtin`)은 비교와 표에서 제외
 - 출처 표시: 계정 연동(`synced`) / 환경 자동설치(`session`) / 이 리포 전용(`project`) / 이 리포(나만)(`local`) / 내 PC 설정(`user`) / 관리자 지정(`managed`)
 - 상시 토큰: `claude plugin details`의 Always-on 추정치. 세션 시작 훅이 끼워 넣는 글은 포함되지 않아 실제 부담은 더 큼.
@@ -127,3 +128,4 @@ sunggyu_ai_setup/
 - 2026-12-23: 0.8.1 — 저장소 이름을 `my-plugin-custom-management`에서 `sunggyu_ai_setup`으로 바꿈. `marketplace.json`의 `name`은 이미 켜 둔 플러그인 연결이 끊기지 않게 옛 이름 그대로 둠.
 - 2026-12-23: 0.8.2 — 기준 목록에서 manager-report-pdf 제거(사용자가 계정에서 지움).
 - 2026-12-24: 0.8.3 — 새 환경 셋팅 안내서 `SETUP.md` 추가. 저장소 주소만 주면 AI가 환경을 판별해 셋팅하거나 안내함. PC 설치판에 없는 cowork-plugin-management는 "빠짐"으로 알리지 않음.
+- 2026-12-24: 0.8.4 — 대화 시작 때 저장소의 최신 개인 지침을 받아 적용. 지침을 고치면 다음 클라우드 대화부터 바로 반영됨.

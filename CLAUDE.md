@@ -21,3 +21,5 @@ main이 곧 모든 세션·모든 리포에 적용되는 실제 설정이라, �
 - 지침·스킬을 바꾸면 임시 폴더에서 `claude -p "<요청>" --setting-sources project --plugin-dir <이 리포>/plugins/common/session-briefing --allowedTools Read Skill --output-format stream-json --verbose </dev/null`로 실제 답을 시험한다. 단, 바구니·도구 목록은 main의 raw 주소에서 읽힐 수 있어 병합 전 내용이 시험에 안 들어갈 수 있다.
 - 스킬에 `allowed-tools`를 적으면 `claude -p` 시험에서 허가에 막힌다 → 적지 않는다.
 - 일반 대화가 지침을 받는 유일한 길은 `my-guidelines`(플러그인 안의 지침 사본)다. `~/.claude/CLAUDE.md`는 클라우드 세션에만 있다.
+- 클라우드 준비 스크립트의 결과는 며칠 저장돼 재사용된다(스크립트가 새 대화마다 돌지 않음) → 매번 최신이어야 하는 것은 SessionStart 훅에서 받는다. 훅 출력은 1만 자를 넘으면 잘릴 수 있으니 개인 지침을 그 아래로 유지.
+- `create_session`으로 보낸 첫 메시지는 "사용자가 쓴 글 아님"으로 전달돼, 사용자가 직접 말한 것처럼 시험할 수 없다.
