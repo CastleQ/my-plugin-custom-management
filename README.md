@@ -1,4 +1,4 @@
-# my-plugin-custom-management
+# sunggyu_ai_setup
 
 CastleQ 개인용 **Claude 플러그인·스킬 공통 관리 리포**입니다.
 
@@ -11,7 +11,7 @@ CastleQ 개인용 **Claude 플러그인·스킬 공통 관리 리포**입니다.
 ## 구성
 
 ```
-my-plugin-custom-management/
+sunggyu_ai_setup/
 ├── .claude-plugin/
 │   └── marketplace.json        # 진열장 목록: 이 리포가 제공하는 플러그인 목록
 ├── basket.md                   # 내 바구니: 기본 셋팅과 자주 쓰는 프롬프트
@@ -85,7 +85,7 @@ my-plugin-custom-management/
 
 ## 연결 방법
 
-**웹 claude.ai**(데스크톱 앱 설정 말고) → 설정 → 플러그인 → "+ 추가" → 마켓플레이스 추가 → `CastleQ/my-plugin-custom-management` → `session-briefing` 켜기 → "내 항목"에 보이면 완료. 새 플러그인은 진열장에 추가·병합한 뒤 같은 화면에서 켠다.
+**웹 claude.ai**(데스크톱 앱 설정 말고) → 설정 → 플러그인 → "+ 추가" → 마켓플레이스 추가 → `CastleQ/sunggyu_ai_setup` → `session-briefing` 켜기 → "내 항목"에 보이면 완료. 새 플러그인은 진열장에 추가·병합한 뒤 같은 화면에서 켠다.
 
 ## 플러그인 추가 방법
 
@@ -120,3 +120,4 @@ my-plugin-custom-management/
 - 2026-12-23: 0.7.1 — 사용자의 옛 프롬프트에서 골라 추가. 필수: 직접 할 일은 클릭 단위 안내, 용어는 note. 한 줄·비유 최소화. 선택: 프로그램 만들기·고치기(가짜 기능 금지, 원인 확인 후 수정, 대안 제시).
 - 2026-12-23: 0.7.2 — 필수 지침에 "여러 뜻으로 읽힐 수 있는 문장 금지, 위치와 원문을 함께 적기" 추가.
 - 2026-12-23: 0.8.0 — 사용자에게 들은 성향 추가. 필수: 보고 5줄 안팎, 정중한 존댓말, 칭찬 금지, 작은 선택은 묻지 않기, 계획의 단계가 끝날 때마다 다음으로 넘어갈지 묻기. 선택: 새 화면은 분위기를 먼저 묻기.
+- 2026-12-23: 0.8.1 — 저장소 이름을 `my-plugin-custom-management`에서 `sunggyu_ai_setup`으로 바꿈. `marketplace.json`의 `name`은 이미 켜 둔 플러그인 연결이 끊기지 않게 옛 이름 그대로 둠.

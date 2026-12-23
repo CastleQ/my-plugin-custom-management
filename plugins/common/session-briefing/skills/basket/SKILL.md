@@ -5,8 +5,8 @@ description: 사용자가 "바구니", "내 프롬프트", "기본 셋팅 해줘
 
 사용자의 바구니를 읽고 요청대로 한다.
 
-- 지금 리포가 `my-plugin-custom-management`면 루트의 `basket.md`를 읽는다.
-- 아니면: `curl -fsSL https://raw.githubusercontent.com/CastleQ/my-plugin-custom-management/main/basket.md`
+- 지금 리포가 `sunggyu_ai_setup`면 루트의 `basket.md`를 읽는다.
+- 아니면: `curl -fsSL https://raw.githubusercontent.com/CastleQ/sunggyu_ai_setup/main/basket.md`
 - 못 받으면 `⚠ 바구니를 가져오지 못함` 한 줄로 알리고, 내용을 추측해 채우지 않는다.
 
 요청별로:
@@ -15,4 +15,4 @@ description: 사용자가 "바구니", "내 프롬프트", "기본 셋팅 해줘
 - **기본 셋팅**: "새 프로젝트 기본 셋팅" 항목을 지금 리포에 적용한다.
 - **프로젝트 이름**: "내 프로젝트 지도"에서 찾아 질문에 바로 답한다. 표에 없으면 추측하지 말고 묻는다.
 - **선택 지침**: 지금 하려는 일에 해당하는 항목만 따른다.
-- **담아줘**: 비밀·개인정보가 없는지 먼저 보고, `CastleQ/my-plugin-custom-management`의 `basket.md`에 한 줄 추가한다. 그 리포가 세션에 없으면 `add_repo`(push)로 붙이고, 그것도 안 되면(일반 대화 등) 붙여넣을 한 줄을 만들어 주며 "진열장 리포 세션에서 담아 달라고 해주세요"라고 안내한다. 지침이면 필수(개인 지침 원본, 바꾸기 전에 묻기)인지 선택(바구니의 "선택 지침")인지 장단점과 함께 먼저 묻는다.
+- **담아줘**: 비밀·개인정보가 없는지 먼저 보고, `CastleQ/sunggyu_ai_setup`의 `basket.md`에 한 줄 추가한다. 그 리포가 세션에 없으면 `add_repo`(push)로 붙이고, 그것도 안 되면(일반 대화 등) 붙여넣을 한 줄을 만들어 주며 "진열장 리포 세션에서 담아 달라고 해주세요"라고 안내한다. 지침이면 필수(개인 지침 원본, 바꾸기 전에 묻기)인지 선택(바구니의 "선택 지침")인지 장단점과 함께 먼저 묻는다.

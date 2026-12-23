@@ -40,7 +40,7 @@
 | 쉽쉽알람 | 윈도우 알람 프로그램 | `ShifShifAlarm` | `plan.md` |
 | 스토리보드 | 레퍼런스 영상 분석 → 스토리보드 | `video-reference-storyboard` | `projects/` 폴더별 |
 | 드롭샷 계산기 | 드롭샷매치 정산 페이지 | `dropshot-calculator` | 정해진 곳 없음 |
-| 진열장 | 내 플러그인·지침·바구니 (이 저장소) | `my-plugin-custom-management` | `sessions/` |
+| 진열장 | 내 플러그인·지침·바구니 (이 저장소) | `sunggyu_ai_setup` | `sessions/` |
 
 ## 5. 선택 지침
 그 일을 할 때만 읽고 지킨다. 어느 대화에나 해당하고 어기면 바로 불편한 것만 필수로 올린다(필수가 많아지면 덜 지켜짐).
