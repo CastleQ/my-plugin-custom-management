@@ -6,7 +6,7 @@
 ## 규칙 (Claude가 따름)
 
 1. **알리기**: 꺼내 쓸 때 답변 첫 줄에 `📦 꺼내 씀: <스킬>` 한 줄. 어느 세션에서든 같은 모양.
-2. **고정 시점만 읽기**: 아래 표의 sha 주소에서 `instruction.md`를 받아 그대로 따른다.
+2. **고정 시점만 읽기**: k-skill은 아래 표의 sha 주소에서 `instruction.md`를 받아 그대로 따른다.
    `SKILL.md`와 `npx @nomadamas/k-skill` 안내는 무시(매번 최신판을 받아 실행 → 고정이 깨지고 자동 승인에서도 막힘).
    주소: `https://raw.githubusercontent.com/NomaDamas/k-skill/<sha>/<스킬>/instruction.md`
 3. **실행 방식에 따라**
@@ -36,6 +36,12 @@
 | korean-stock-search | 국내 상장 종목 검색·기본정보·일별 시세 | curl |
 | korean-humanizer | AI 티 나는 한국어 글을 사람이 쓴 것처럼 다듬기 | 안내 |
 | korean-character-count | 한국어 글자 수·줄 수·바이트 수 정확히 세기 | 안내(Claude가 직접 셈) |
+
+### 그 밖의 출처
+
+| 스킬 | 언제 | 실행 방식 | 읽을 주소(고정 sha) |
+| :- | :- | :- | :- |
+| frontend-design | 새 화면을 만들거나 기존 화면 디자인을 크게 바꿀 때. 작은 수정·문구 변경엔 쓰지 않음. **이미 있는 사이트는 지금 분위기(색·글꼴)를 먼저 따르고, 바꾸고 싶으면 묻는다** | 안내 | `https://raw.githubusercontent.com/anthropics/claude-plugins-official/c9308d8f85c0dd11919e9c9620743e5246980241/plugins/frontend-design/skills/frontend-design/SKILL.md` |
 
 ## 추가·변경 방법
 
