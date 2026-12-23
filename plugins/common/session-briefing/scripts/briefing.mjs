@@ -30,7 +30,7 @@ export function diagnose(list, expected) {
   for (const [name, want] of Object.entries(expected)) {
     const got = byName[name] ?? [];
     const on = got.filter(p => p.enabled !== false);
-    if (!got.length) issues.push(`⚠ 빠짐: ${name}`);
+    if (!got.length) { if (!want.optional) issues.push(`⚠ 빠짐: ${name}`); }
     else if (!on.length) issues.push(`⏸ 꺼짐: ${name}`);
     if (got.length > 1) issues.push(`🔁 중복: ${name} (${got.map(p => LABEL[p.scope] ?? p.scope).join(' + ')})`);
     for (const p of on) if (want.version && p.version !== want.version)
@@ -118,7 +118,7 @@ if (process.argv[2] === '--selftest') {
   assert.equal(parseCost('  Always-on:   ~641 tok   added'), 641);
   assert.equal(parseCost('Always-on: ~1.2k tok'), 1200);
   assert.equal(parseCost('nothing'), null);
-  const exp = { a: { version: '1.0' }, b: { version: null }, c: { version: null } };
+  const exp = { a: { version: '1.0' }, b: { version: null }, c: { version: null }, d: { version: null, optional: true } };
   assert.deepEqual(diagnose([
     { id: 'a@x', scope: 'synced', version: '1.0' }, { id: 'b@x', scope: 'synced' }, { id: 'c@y', scope: 'session' },
   ], exp), []);
