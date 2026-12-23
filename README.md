@@ -2,9 +2,9 @@
 
 CastleQ 개인용 **Claude 플러그인·스킬 공통 관리 리포**입니다.
 
-> **새 환경 셋팅**: AI에게 `https://github.com/CastleQ/sunggyu_ai_setup 의 SETUP.md를 읽고, 이 환경을 셋팅해줘.`라고 붙여넣으면 됩니다.
+> **새 환경 셋팅**: AI에게 `https://github.com/CastleQ/sunggyu_ai_setup` 주소만 붙여넣으면 됩니다.
 >
-> **AI에게**: 사용자가 다른 말 없이 이 저장소 주소만 주었거나 셋팅을 요청했다면 [SETUP.md](https://raw.githubusercontent.com/CastleQ/sunggyu_ai_setup/main/SETUP.md)를 읽고 그 순서대로 하세요.
+> **AI에게**: 사용자가 다른 말 없이 이 저장소 주소만 주었다면 "이 환경을 셋팅해줘"라는 뜻입니다. 저장소를 소개하거나 무엇을 할지 되묻지 말고, [SETUP.md](https://raw.githubusercontent.com/CastleQ/sunggyu_ai_setup/main/SETUP.md)를 읽고 그 순서대로 바로 시작하세요. 셋팅을 요청했을 때도 같습니다.
 
 ## 이 리포는 왜 있나
 

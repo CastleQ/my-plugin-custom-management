@@ -1,9 +1,9 @@
 # 새 환경 셋팅 안내서
 
-**사용자는 이 한 줄만 붙여넣으면 됩니다.**
+**사용자는 이 주소만 붙여넣으면 됩니다.** 다른 말은 필요 없습니다.
 
 ```
-https://github.com/CastleQ/sunggyu_ai_setup 의 SETUP.md를 읽고, 이 환경을 셋팅해줘.
+https://github.com/CastleQ/sunggyu_ai_setup
 ```
 
 아래는 이 주소를 받은 AI가 따를 순서입니다. 사용자는 읽지 않아도 됩니다.
