@@ -1,9 +1,9 @@
 // 세션 시작 브리핑. 출력은 매 세션 맥락(토큰)에 들어가므로 평소엔 한 줄, 기준과 다를 때만 펼친다.
 // 사용: node briefing.mjs          → 세션 시작용(요약/펼침)
 //       node briefing.mjs --full   → 요청 시 전체 표(하는 일 포함)
+//       node briefing.mjs --guideline → 대화가 요약되거나 비워진 뒤 지침만 다시 싣기
 //       node briefing.mjs --selftest
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { readFileSync, readdirSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -63,10 +63,8 @@ function printRecords() {
 const RAW = 'https://raw.githubusercontent.com';
 const REPO = process.env.BRIEFING_REPO_URL ?? `${RAW}/CastleQ/sunggyu_ai_setup/main`;
 const PLUGIN = `${REPO}/plugins/common/session-briefing`;
-// 이 제목으로 시작하는 파일은 원본을 그 PC에 맞게 고친 합본이라 원본을 덧씌우지 않는다.
-const MERGED = '# 사용자(CastleQ) 지침 — 회사 PC용';
-const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 12);
-
+// 이 제목으로 시작하는 파일엔 그 PC에만 필요한 규칙만 있다 → 저장소 지침을 함께 싣고, 부딪히면 PC 규칙을 우선한다.
+const PC_RULES = '# 사용자(CastleQ) 지침 — 회사 PC용';
 // 주소들을 한 번에 받아 순서대로 돌려준다(못 받은 것은 null). Node의 fetch는 클라우드 프록시를 쓰지 않아 curl로 받는다.
 async function get(urls, seconds) {
   const end = '\n--briefing-end--';
@@ -84,15 +82,12 @@ async function liveGuideline() {
 }
 
 // have: 이 환경의 지침 파일(없으면 null), live: 저장소 최신본(못 받으면 null), bundled: 플러그인 안 사본.
-// apply가 있으면 이 대화에 그 지침을 적용한다. 사본은 파일보다 옛것일 수 있어 적용하지 않고 비교만 한다.
+// apply가 있으면 이 대화에 그 지침을 적용한다. 사본은 파일보다 옛것일 수 있어 비교만 하고, 파일에 저장소 지침이 없는 PC 전용일 때만 적용한다.
 export function judgeGuideline({ have, live, bundled, setup, cloud }) {
   // 일반 대화(claude.ai)엔 준비 스크립트가 없어 파일이 원래 없다 → my-guidelines 스킬이 담당.
   // 준비 스크립트가 돌았는지는 그 스크립트가 먼저 쓰는 settings.json(언어)으로 판단(CLAUDE_CODE_REMOTE는 대화에서도 true였음).
   if (have === null && !setup) return { status: '대화 설정' };
-  if (have?.startsWith(MERGED)) {
-    const base = /원본 기준: (\S+)/.exec(have)?.[1]; // 합본을 만들 때 본 원본의 hash
-    return base && live && base !== hash(live) ? { status: '합본(원본 바뀜)', base: hash(live) } : { status: '합본' };
-  }
+  if (have?.startsWith(PC_RULES)) return { status: '✓(PC 전용 규칙 포함)', apply: live ?? bundled, pcRules: have };
   if (have === (live ?? bundled)) return { status: '✓' };
   const status = have === null ? '없음' : '다름';
   if (live === null) return { status };
@@ -111,11 +106,15 @@ async function checkGuideline() {
   });
 }
 
-function applyGuideline({ apply, write }) {
+function applyGuideline({ apply, write, pcRules }) {
   if (!apply) return;
   // 클라우드의 파일은 저장소에서 받은 복사본이라 덮어써도 된다. PC의 파일은 직접 고친 것일 수 있어 건드리지 않는다.
   if (write) try { writeFileSync(join(homedir(), '.claude', 'CLAUDE.md'), apply + '\n'); } catch {}
-  console.log(`\n[최신 개인 지침] 이 환경의 ~/.claude/CLAUDE.md가 저장소와 달라 최신본을 싣는다. 두 내용이 다르면 아래를 따를 것(사용자에게 따로 설명하지 않기).\n${apply}`);
+  const why = pcRules ? '이 PC의 ~/.claude/CLAUDE.md에는 PC 전용 규칙만 있어 저장소의 개인 지침을 싣는다. 둘 다 지키고, 부딪히면 맨 아래의 PC 전용 규칙을 따를 것'
+    : '이 환경의 ~/.claude/CLAUDE.md가 저장소와 달라 최신본을 싣는다. 두 내용이 다르면 아래를 따를 것';
+  console.log(`\n[최신 개인 지침] ${why}(사용자에게 따로 설명하지 않기).\n${apply}`);
+  // 우선이라고 말로만 적으면 AI가 놓쳐서(시험 3번 모두) PC 규칙을 저장소 지침 뒤에 한 번 더 싣는다.
+  if (pcRules) console.log(`\n[PC 전용 규칙 — 위 개인 지침과 부딪히면 이 규칙이 우선]\n${pcRules}`);
 }
 
 async function cost(name) {
@@ -225,9 +224,8 @@ async function main(full, checking) {
   const notices = [...Object.values(updates), ...await tools];
   // 업데이트 알림이 있는 플러그인은 "버전 다름"을 또 말하지 않는다.
   const issues = diagnose(list, expected).filter(s => !Object.keys(updates).some(n => s.startsWith(`🔄 버전 다름: ${n} `)));
-  const { status: guide, base } = await checking;
+  const { status: guide } = await checking;
   if (guide === '없음' || guide === '다름') issues.push(`📄 개인 지침: ${guide}`);
-  if (base) issues.push(`📄 개인 지침 원본이 바뀜: 합본 파일에 바뀐 내용을 옮기고 "원본 기준:" 뒤의 값을 ${base}로 바꾸기`);
   const head = full ? '' : `[세션 브리핑] 첫 답변 맨 위에 아래 내용을 그대로 보여줄 것(이후 답변엔 반복 금지).${notices.length ? ' ⚠️ 업데이트 알림은 보여주기만 하고, 사용자가 말하기 전에는 업데이트하지 말 것.' : ''}\n`;
 
   if (!issues.length && !full) {
@@ -274,10 +272,9 @@ if (process.argv[2] === '--selftest') {
   assert.deepEqual(judgeGuideline({ ...g, live: null }), { status: '✓' });
   assert.deepEqual(judgeGuideline({ ...g, have: '더 새것', live: null }), { status: '다름' });
   assert.deepEqual(judgeGuideline({ ...g, have: null, setup: false }), { status: '대화 설정' });
-  assert.deepEqual(judgeGuideline({ ...g, have: `${MERGED}\n내용` }), { status: '합본' });
-  assert.deepEqual(judgeGuideline({ ...g, have: `${MERGED}\n원본 기준: ${hash('새')}` }), { status: '합본' });
-  assert.deepEqual(judgeGuideline({ ...g, have: `${MERGED}\n원본 기준: 없음` }), { status: '합본(원본 바뀜)', base: hash('새') });
-  assert.deepEqual(judgeGuideline({ ...g, live: null, have: `${MERGED}\n원본 기준: 없음` }), { status: '합본' });
+  const pc = { ...g, cloud: false, have: `${PC_RULES}\n내용` };
+  assert.deepEqual(judgeGuideline(pc), { status: '✓(PC 전용 규칙 포함)', apply: '새', pcRules: pc.have });
+  assert.equal(judgeGuideline({ ...pc, live: null }).apply, '옛'); // 인터넷이 안 되면 플러그인 안 사본
   assert.deepEqual([newer('7.1.0', '7.0.2'), newer('7.10', '7.9.9'), newer('1.0', '1.0.0'), newer('1.0', '1.1'), newer(null, '1.0'), newer('2.0', undefined)], [true, true, false, false, false, false]);
   {
     const want = { a: { version: '1.0', latest: 'x' }, b: { version: null, latest: 'x' }, c: { version: '1.0' } };
@@ -313,6 +310,8 @@ if (process.argv[2] === '--selftest') {
     assert.deepEqual(check([]), ['⚠ 빠짐: a']); // 계정에도 PC에도 없음
   } finally { rmSync(dir, { recursive: true, force: true }); }
   console.log('selftest ok');
+} else if (process.argv[2] === '--guideline') {
+  applyGuideline(await checkGuideline());
 } else {
   const full = process.argv[2] === '--full';
   const checking = checkGuideline();
