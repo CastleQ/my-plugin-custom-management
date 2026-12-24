@@ -2,7 +2,7 @@
   "_설명": "켜져 있어야 할 공통 플러그인(기준 목록). version이 null이면 버전은 따지지 않음. optional이면 없어도 문제로 치지 않음(환경에 따라 없는 것이 정상인 플러그인). latest는 만든 곳의 최신 버전이 적힌 파일(raw.githubusercontent.com 뒤의 경로)이고, 새 버전이 있으면 첫 답변에 알린다. 플러그인을 추가·삭제·버전 변경할 때 같이 고친다.",
   "plugins": {
     "session-briefing": { "version": null, "why": "세션 시작 브리핑" },
-    "superpowers": { "version": "7.0.2", "latest": "obra/superpowers/HEAD/.claude-plugin/plugin.json", "why": "작업 절차(계획→검증)" },
+    "superpowers": { "version": "7.1.0", "latest": "obra/superpowers/HEAD/.claude-plugin/plugin.json", "why": "작업 절차(계획→검증)" },
     "ponytail": { "version": "5.4.0", "latest": "DietrichGebert/ponytail/HEAD/.claude-plugin/plugin.json", "why": "최소한으로 만들기" },
     "claude-md-management": { "version": null, "latest": "anthropics/claude-plugins-official/HEAD/plugins/claude-md-management/.claude-plugin/plugin.json", "why": "지침 파일 정리" },
     "cowork-plugin-management": { "version": null, "optional": true, "why": "플러그인 만들기 (계정 기본 제공, PC 설치판엔 없음)" },
