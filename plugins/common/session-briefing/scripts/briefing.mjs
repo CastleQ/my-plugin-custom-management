@@ -82,8 +82,10 @@ async function liveGuideline() {
 }
 
 // have: 이 환경의 지침 파일(없으면 null), live: 저장소 최신본(못 받으면 null), bundled: 플러그인 안 사본.
-// apply가 있으면 이 대화에 그 지침을 적용한다. 사본은 파일보다 옛것일 수 있어 비교만 하고, 파일에 저장소 지침이 없는 PC 전용일 때만 적용한다.
+// apply가 있으면 이 대화에 그 지침을 적용한다. 사본은 파일보다 옛것일 수 있어 비교만 하고, PC에 저장소 지침 파일이 없을 때(파일 없음, PC 전용 규칙만 있음)만 적용한다.
 export function judgeGuideline({ have, live, bundled, setup, cloud }) {
+  // PC에 지침 파일이 없으면 저장소 지침을 싣는다 → PC마다 파일을 만들 필요가 없다.
+  if (have === null && !cloud) return { status: '✓(저장소에서 받음)', apply: live ?? bundled };
   // 일반 대화(claude.ai)엔 준비 스크립트가 없어 파일이 원래 없다 → my-guidelines 스킬이 담당.
   // 준비 스크립트가 돌았는지는 그 스크립트가 먼저 쓰는 settings.json(언어)으로 판단(CLAUDE_CODE_REMOTE는 대화에서도 true였음).
   if (have === null && !setup) return { status: '대화 설정' };
@@ -111,7 +113,7 @@ function applyGuideline({ apply, write, pcRules }) {
   // 클라우드의 파일은 저장소에서 받은 복사본이라 덮어써도 된다. PC의 파일은 직접 고친 것일 수 있어 건드리지 않는다.
   if (write) try { writeFileSync(join(homedir(), '.claude', 'CLAUDE.md'), apply + '\n'); } catch {}
   const why = pcRules ? '이 PC의 ~/.claude/CLAUDE.md에는 PC 전용 규칙만 있어 저장소의 개인 지침을 싣는다. 둘 다 지키고, 부딪히면 맨 아래의 PC 전용 규칙을 따를 것'
-    : '이 환경의 ~/.claude/CLAUDE.md가 저장소와 달라 최신본을 싣는다. 두 내용이 다르면 아래를 따를 것';
+    : '이 환경의 ~/.claude/CLAUDE.md가 없거나 저장소와 달라 최신본을 싣는다. 두 내용이 다르면 아래를 따를 것';
   console.log(`\n[최신 개인 지침] ${why}(사용자에게 따로 설명하지 않기).\n${apply}`);
   // 우선이라고 말로만 적으면 AI가 놓쳐서(시험 3번 모두) PC 규칙을 저장소 지침 뒤에 한 번 더 싣는다.
   if (pcRules) console.log(`\n[PC 전용 규칙 — 위 개인 지침과 부딪히면 이 규칙이 우선]\n${pcRules}`);
@@ -272,6 +274,8 @@ if (process.argv[2] === '--selftest') {
   assert.deepEqual(judgeGuideline({ ...g, live: null }), { status: '✓' });
   assert.deepEqual(judgeGuideline({ ...g, have: '더 새것', live: null }), { status: '다름' });
   assert.deepEqual(judgeGuideline({ ...g, have: null, setup: false }), { status: '대화 설정' });
+  assert.deepEqual(judgeGuideline({ ...g, have: null, setup: false, cloud: false }), { status: '✓(저장소에서 받음)', apply: '새' });
+  assert.equal(judgeGuideline({ ...g, have: null, live: null, cloud: false }).apply, '옛');
   const pc = { ...g, cloud: false, have: `${PC_RULES}\n내용` };
   assert.deepEqual(judgeGuideline(pc), { status: '✓(PC 전용 규칙 포함)', apply: '새', pcRules: pc.have });
   assert.equal(judgeGuideline({ ...pc, live: null }).apply, '옛'); // 인터넷이 안 되면 플러그인 안 사본
