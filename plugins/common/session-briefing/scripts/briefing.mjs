@@ -4,8 +4,8 @@
 //       node briefing.mjs --selftest
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { readFileSync, readdirSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -61,6 +61,8 @@ function printRecords() {
 // 클라우드는 준비 스크립트 결과를 며칠 재사용해 지침 파일이 옛것일 수 있다 → 저장소의 최신 원본을 직접 받아 비교한다.
 // Node의 fetch는 클라우드 프록시를 쓰지 않아 curl로 받는다. 못 받으면 null.
 const LIVE = 'https://raw.githubusercontent.com/CastleQ/sunggyu_ai_setup/main/plugins/common/session-briefing/guidelines/CLAUDE.md';
+// 이 제목으로 시작하는 파일은 원본을 그 PC에 맞게 고친 합본이라 원본을 덧씌우지 않는다.
+const MERGED = '# 사용자(CastleQ) 지침 — 회사 PC용';
 async function liveGuideline() {
   try {
     const { stdout } = await run('curl', ['-fsSL', '-m', '5', process.env.BRIEFING_GUIDELINE_URL ?? LIVE], { encoding: 'utf8', timeout: 6000 });
@@ -74,6 +76,7 @@ export function judgeGuideline({ have, live, bundled, setup, cloud }) {
   // 일반 대화(claude.ai)엔 준비 스크립트가 없어 파일이 원래 없다 → my-guidelines 스킬이 담당.
   // 준비 스크립트가 돌았는지는 그 스크립트가 먼저 쓰는 settings.json(언어)으로 판단(CLAUDE_CODE_REMOTE는 대화에서도 true였음).
   if (have === null && !setup) return { status: '대화 설정' };
+  if (have?.startsWith(MERGED)) return { status: '합본' };
   if (have === (live ?? bundled)) return { status: '✓' };
   const status = have === null ? '없음' : '다름';
   if (live === null) return { status };
@@ -106,6 +109,26 @@ async function cost(name) {
   } catch { return null; }
 }
 
+// 데스크톱 앱은 계정 플러그인을 대화에 직접 넣어 `claude plugin list`에 안 나온다 → 앱이 이 플러그인 옆에 둔 목록을 읽는다.
+export function appPlugins(list, expected, dir = join(ROOT, '..')) {
+  const read = (...p) => JSON.parse(readFileSync(join(dir, ...p), 'utf8'));
+  const known = new Set(list.filter(p => p.scope === 'synced').map(p => String(p.id).split('@')[0]));
+  try {
+    return read('manifest.json').plugins.flatMap(({ id }) => {
+      try {
+        const { name, version } = read(id, '.claude-plugin', 'plugin.json');
+        return name in expected && !known.has(name) ? [{ id: `${name}@synced`, version, scope: 'synced', enabled: true }] : [];
+      } catch { return []; }
+    });
+  } catch { return []; }
+}
+
+// 켜진 것 중 하나라도 못 구했으면 합계를 숫자로 말하지 않는다(null).
+export function totalCost(list, costs) {
+  const on = costs.filter((_, i) => list[i].enabled !== false);
+  return on.includes(null) ? null : on.reduce((s, c) => s + c, 0);
+}
+
 async function main(full) {
   const expected = JSON.parse(readFileSync(join(ROOT, 'expected.json'), 'utf8')).plugins;
   const checking = checkGuideline();
@@ -113,9 +136,10 @@ async function main(full) {
   const all = JSON.parse(stdout);
   if (!Array.isArray(all)) throw new Error('not an array');
   const list = all.filter(p => !String(p.id).endsWith('@builtin')); // 앱 기본 내장은 사용자가 관리하는 도구가 아님
+  list.push(...appPlugins(list, expected));
   const names = list.map(p => String(p.id).split('@')[0]);
   const costs = await Promise.all(names.map(cost));
-  const total = costs.reduce((s, c, i) => s + (list[i].enabled === false ? 0 : c ?? 0), 0);
+  const total = totalCost(list, costs);
   const issues = diagnose(list, expected);
   const checked = await checking;
   const guide = checked.status;
@@ -123,7 +147,7 @@ async function main(full) {
   const head = full ? '' : '[세션 브리핑] 첫 답변 맨 위에 아래 내용을 그대로 보여줄 것(이후 답변엔 반복 금지).\n';
 
   if (!issues.length && !full) {
-    console.log(`${head}🧰 공통 도구 ${list.length}개 정상 · 개인 지침 ${guide} · 상시 약 ${total}토큰`);
+    console.log(`${head}🧰 공통 도구 ${list.length}개 정상 · 개인 지침 ${guide} · 상시 ${total === null ? '토큰 확인 못 함' : `약 ${total}토큰`}`);
     applyGuideline(checked);
     return;
   }
@@ -139,7 +163,7 @@ async function main(full) {
     full ? '|플러그인|출처|상시 토큰|하는 일|' : '|플러그인|출처|상시 토큰|',
     full ? '|:-|:-|-:|:-|' : '|:-|:-|-:|',
     ...rows,
-    `|합계(켜진 것)||${total}|${full ? '|' : ''}`,
+    `|합계(켜진 것)||${total ?? '확인 못 함'}|${full ? '|' : ''}`,
   ].join('\n'));
   if (!full) applyGuideline(checked);
 }
@@ -167,6 +191,27 @@ if (process.argv[2] === '--selftest') {
   assert.deepEqual(judgeGuideline({ ...g, live: null }), { status: '✓' });
   assert.deepEqual(judgeGuideline({ ...g, have: '더 새것', live: null }), { status: '다름' });
   assert.deepEqual(judgeGuideline({ ...g, have: null, setup: false }), { status: '대화 설정' });
+  assert.deepEqual(judgeGuideline({ ...g, have: `${MERGED}\n내용` }), { status: '합본' });
+  assert.equal(totalCost([{}, { enabled: false }, {}], [100, null, 20]), 120);
+  assert.equal(totalCost([{}, {}], [100, null]), null);
+  // 데스크톱 앱처럼 manifest.json 옆에 id 이름의 폴더를 두고, 실제 이름은 plugin.json에서 읽는지 본다.
+  const dir = mkdtempSync(join(tmpdir(), 'briefing-'));
+  try {
+    const want = { a: { version: '1.0' } };
+    const check = list => diagnose([...list, ...appPlugins(list, want, dir)], want);
+    const manifest = plugins => writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ plugins }));
+    assert.deepEqual(check([]), ['⚠ 빠짐: a']); // manifest.json 없음
+    manifest([{ id: 'p1', name: '임의의-긴-문자열' }, { id: '폴더-없음' }]);
+    mkdirSync(join(dir, 'p1', '.claude-plugin'), { recursive: true });
+    writeFileSync(join(dir, 'p1', '.claude-plugin', 'plugin.json'), '{"name":"a","version":"1.0"}');
+    assert.deepEqual(check([]), []); // 계정에 있음
+    assert.deepEqual(check([{ id: 'a@x', scope: 'user', version: '1.0' }]), ['🔁 중복: a (내 PC 설정 + 계정 연동)']);
+    assert.deepEqual(check([{ id: 'a@synced', scope: 'synced', version: '1.0' }]), []); // 이미 목록에 있으면 두 번 세지 않음
+    manifest([{ pluginId: 'p1', name: 'a' }]); // 클라우드의 manifest.json은 id가 없다 → 지금처럼 list만 쓴다
+    assert.deepEqual(appPlugins([], want, dir), []);
+    manifest([]);
+    assert.deepEqual(check([]), ['⚠ 빠짐: a']); // 계정에도 PC에도 없음
+  } finally { rmSync(dir, { recursive: true, force: true }); }
   console.log('selftest ok');
 } else {
   const full = process.argv[2] === '--full';
