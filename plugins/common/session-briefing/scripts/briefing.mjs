@@ -3,6 +3,7 @@
 //       node briefing.mjs --full   → 요청 시 전체 표(하는 일 포함)
 //       node briefing.mjs --selftest
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { readFileSync, readdirSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -59,15 +60,27 @@ function printRecords() {
 }
 
 // 클라우드는 준비 스크립트 결과를 며칠 재사용해 지침 파일이 옛것일 수 있다 → 저장소의 최신 원본을 직접 받아 비교한다.
-// Node의 fetch는 클라우드 프록시를 쓰지 않아 curl로 받는다. 못 받으면 null.
-const LIVE = 'https://raw.githubusercontent.com/CastleQ/sunggyu_ai_setup/main/plugins/common/session-briefing/guidelines/CLAUDE.md';
+const RAW = 'https://raw.githubusercontent.com';
+const REPO = process.env.BRIEFING_REPO_URL ?? `${RAW}/CastleQ/sunggyu_ai_setup/main`;
+const PLUGIN = `${REPO}/plugins/common/session-briefing`;
 // 이 제목으로 시작하는 파일은 원본을 그 PC에 맞게 고친 합본이라 원본을 덧씌우지 않는다.
 const MERGED = '# 사용자(CastleQ) 지침 — 회사 PC용';
-async function liveGuideline() {
+const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 12);
+
+// 주소들을 한 번에 받아 순서대로 돌려준다(못 받은 것은 null). Node의 fetch는 클라우드 프록시를 쓰지 않아 curl로 받는다.
+async function get(urls, seconds) {
+  const end = '\n--briefing-end--';
   try {
-    const { stdout } = await run('curl', ['-fsSL', '-m', '5', process.env.BRIEFING_GUIDELINE_URL ?? LIVE], { encoding: 'utf8', timeout: 6000 });
-    return stdout.startsWith('# 사용자(CastleQ) 개인 지침') ? stdout.trimEnd() : null;
-  } catch { return null; }
+    const { stdout } = await run('curl', ['-sSL', '-m', String(seconds), '-w', `${end}%{http_code}\n`, ...urls],
+      { encoding: 'utf8', timeout: seconds * 1000, maxBuffer: 1 << 25 }).catch(e => e.killed ? { stdout: '' } : e);
+    const parts = stdout.split(/\n--briefing-end--(\d+)\n/);
+    return urls.map((_, i) => parts[i * 2 + 1] === '200' ? parts[i * 2] : null);
+  } catch { return urls.map(() => null); }
+}
+
+async function liveGuideline() {
+  const [text] = await get([`${PLUGIN}/guidelines/CLAUDE.md`], 5);
+  return text?.startsWith('# 사용자(CastleQ) 개인 지침') ? text.trimEnd() : null;
 }
 
 // have: 이 환경의 지침 파일(없으면 null), live: 저장소 최신본(못 받으면 null), bundled: 플러그인 안 사본.
@@ -76,7 +89,10 @@ export function judgeGuideline({ have, live, bundled, setup, cloud }) {
   // 일반 대화(claude.ai)엔 준비 스크립트가 없어 파일이 원래 없다 → my-guidelines 스킬이 담당.
   // 준비 스크립트가 돌았는지는 그 스크립트가 먼저 쓰는 settings.json(언어)으로 판단(CLAUDE_CODE_REMOTE는 대화에서도 true였음).
   if (have === null && !setup) return { status: '대화 설정' };
-  if (have?.startsWith(MERGED)) return { status: '합본' };
+  if (have?.startsWith(MERGED)) {
+    const base = /원본 기준: (\S+)/.exec(have)?.[1]; // 합본을 만들 때 본 원본의 hash
+    return base && live && base !== hash(live) ? { status: '합본(원본 바뀜)', base: hash(live) } : { status: '합본' };
+  }
   if (have === (live ?? bundled)) return { status: '✓' };
   const status = have === null ? '없음' : '다름';
   if (live === null) return { status };
@@ -129,26 +145,93 @@ export function totalCost(list, costs) {
   return on.includes(null) ? null : on.reduce((s, c) => s + c, 0);
 }
 
-async function main(full) {
-  const expected = JSON.parse(readFileSync(join(ROOT, 'expected.json'), 'utf8')).plugins;
-  const checking = checkGuideline();
+export function newer(a, b) {
+  const [x, y] = [a, b].map(v => String(v).split('.').map(Number));
+  if ([...x, ...y].some(Number.isNaN)) return false;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+  return false;
+}
+
+// 새 버전 알림. latest: { 이름: 만든 곳의 최신 버전 }. 돌려주는 값은 { 이름: 알림 문구 }.
+// 버전을 저장소에 고정한 플러그인은 저장소를 먼저 고쳐야 하고, 저장소가 이미 새 버전이면 업데이트만 누르면 된다.
+export function updateNotices(list, expected, latest) {
+  const out = {};
+  for (const p of list) {
+    const name = String(p.id).split('@')[0];
+    if (p.enabled === false || !expected[name]?.latest || out[name]) continue;
+    const pinned = expected[name].version;
+    const ready = pinned ?? latest[name];
+    const to = newer(ready, p.version) ? ready : latest[name];
+    if (!newer(to, p.version)) continue;
+    const how = to !== ready ? `\`sunggyu_ai_setup\` 저장소로 새 대화를 열고 "${name} 업데이트해줘"라고 말씀하세요.`
+      : p.scope === 'synced' ? `Claude 앱에서 설정 → 플러그인 → ${name} → 업데이트를 누르세요.`
+      : `이 대화에 "${name} 업데이트해줘"라고 말씀하세요.`;
+    out[name] = `⚠️ ${name} 플러그인을 최신 버전으로 업데이트할 수 있습니다(${p.version} → ${to}). 업데이트를 원하시면 ${how}`;
+  }
+  return out;
+}
+
+// 꺼내 쓰는 도구 목록(catalog.md)에서 도구 이름과 고정 주소를 뽑는다.
+export function catalogTools(md) {
+  const sha = /고정 sha `([0-9a-f]{40})`/.exec(md)?.[1];
+  return md.split('\n').flatMap(line => {
+    const name = /^\| ([a-z][a-z0-9-]*) \|/.exec(line)?.[1];
+    if (!name) return [];
+    const url = /`(https:\/\/raw\.githubusercontent\.com\/[^`]*\/[0-9a-f]{40}\/[^`]*)`/.exec(line)?.[1];
+    return url ? [{ name, url }] : sha ? [{ name, url: `${RAW}/NomaDamas/k-skill/${sha}/${name}/instruction.md` }] : [];
+  });
+}
+
+// 꺼내 쓰는 도구는 버전이 없어, 고정한 안내서와 최신 안내서의 내용이 다를 때만 알린다. 두 번 합쳐 최대 5초.
+async function toolNotice() {
+  const [md] = await get([`${REPO}/plugins/optional/catalog.md`], 2);
+  const tools = catalogTools(md ?? '');
+  if (!tools.length) return [];
+  const texts = await get(tools.flatMap(t => [t.url, t.url.replace(/[0-9a-f]{40}/, 'HEAD')]), 3);
+  const changed = tools.filter((_, i) => texts[i * 2] !== null && texts[i * 2 + 1] !== null && texts[i * 2] !== texts[i * 2 + 1]).map(t => t.name);
+  return changed.length ? [`⚠️ 꺼내 쓰는 도구 ${changed.length}개를 최신 버전으로 업데이트할 수 있습니다(${changed.join(', ')}). 업데이트를 원하시면 \`sunggyu_ai_setup\` 저장소로 새 대화를 열고 "꺼내 쓰는 도구 업데이트해줘"라고 말씀하세요.`] : [];
+}
+
+// 기준 목록도 저장소 최신본을 먼저 쓴다(플러그인 안 사본은 이 플러그인을 업데이트하기 전까지 옛것).
+async function loadExpected() {
+  const bundled = JSON.parse(readFileSync(join(ROOT, 'expected.json'), 'utf8')).plugins;
+  const [text] = await get([`${PLUGIN}/expected.json`], 2);
+  try { return JSON.parse(text).plugins ?? bundled; } catch { return bundled; }
+}
+
+async function latestVersions(expected) {
+  const names = Object.keys(expected).filter(n => expected[n].latest);
+  const texts = await get(names.map(n => `${RAW}/${expected[n].latest}`), 3);
+  return Object.fromEntries(names.map((n, i) => {
+    try { return [n, JSON.parse(texts[i]).version]; } catch { return [n, null]; }
+  }));
+}
+
+async function main(full, checking) {
+  const loading = loadExpected();
+  // 새 버전 알림은 대화를 시작할 때만 확인한다.
+  const newest = full ? {} : loading.then(latestVersions);
+  const tools = full ? [] : toolNotice();
   const { stdout } = await run('claude', ['plugin', 'list', '--json'], { encoding: 'utf8', timeout: 15000 });
   const all = JSON.parse(stdout);
   if (!Array.isArray(all)) throw new Error('not an array');
   const list = all.filter(p => !String(p.id).endsWith('@builtin')); // 앱 기본 내장은 사용자가 관리하는 도구가 아님
+  const expected = await loading;
   list.push(...appPlugins(list, expected));
   const names = list.map(p => String(p.id).split('@')[0]);
   const costs = await Promise.all(names.map(cost));
   const total = totalCost(list, costs);
-  const issues = diagnose(list, expected);
-  const checked = await checking;
-  const guide = checked.status;
+  const updates = full ? {} : updateNotices(list, expected, await newest);
+  const notices = [...Object.values(updates), ...await tools];
+  // 업데이트 알림이 있는 플러그인은 "버전 다름"을 또 말하지 않는다.
+  const issues = diagnose(list, expected).filter(s => !Object.keys(updates).some(n => s.startsWith(`🔄 버전 다름: ${n} `)));
+  const { status: guide, base } = await checking;
   if (guide === '없음' || guide === '다름') issues.push(`📄 개인 지침: ${guide}`);
-  const head = full ? '' : '[세션 브리핑] 첫 답변 맨 위에 아래 내용을 그대로 보여줄 것(이후 답변엔 반복 금지).\n';
+  if (base) issues.push(`📄 개인 지침 원본이 바뀜: 합본 파일에 바뀐 내용을 옮기고 "원본 기준:" 뒤의 값을 ${base}로 바꾸기`);
+  const head = full ? '' : `[세션 브리핑] 첫 답변 맨 위에 아래 내용을 그대로 보여줄 것(이후 답변엔 반복 금지).${notices.length ? ' ⚠️ 업데이트 알림은 보여주기만 하고, 사용자가 말하기 전에는 업데이트하지 말 것.' : ''}\n`;
 
   if (!issues.length && !full) {
-    console.log(`${head}🧰 공통 도구 ${list.length}개 정상 · 개인 지침 ${guide} · 상시 ${total === null ? '토큰 확인 못 함' : `약 ${total}토큰`}`);
-    applyGuideline(checked);
+    console.log(`${head}🧰 공통 도구 ${list.length}개 정상 · 개인 지침 ${guide} · 상시 ${total === null ? '토큰 확인 못 함' : `약 ${total}토큰`}${notices.map(n => `\n${n}`).join('')}`);
     return;
   }
   const rows = list.map((p, i) => {
@@ -159,13 +242,13 @@ async function main(full) {
   console.log([
     head + (issues.length ? `🧰 기준과 다른 점 ${issues.length}개 · 개인 지침 ${guide}` : `🧰 공통 도구 ${list.length}개 정상 · 개인 지침 ${guide}`),
     ...issues.map(s => `- ${s}`),
+    ...notices,
     '',
     full ? '|플러그인|출처|상시 토큰|하는 일|' : '|플러그인|출처|상시 토큰|',
     full ? '|:-|:-|-:|:-|' : '|:-|:-|-:|',
     ...rows,
     `|합계(켜진 것)||${total ?? '확인 못 함'}|${full ? '|' : ''}`,
   ].join('\n'));
-  if (!full) applyGuideline(checked);
 }
 
 if (process.argv[2] === '--selftest') {
@@ -192,6 +275,23 @@ if (process.argv[2] === '--selftest') {
   assert.deepEqual(judgeGuideline({ ...g, have: '더 새것', live: null }), { status: '다름' });
   assert.deepEqual(judgeGuideline({ ...g, have: null, setup: false }), { status: '대화 설정' });
   assert.deepEqual(judgeGuideline({ ...g, have: `${MERGED}\n내용` }), { status: '합본' });
+  assert.deepEqual(judgeGuideline({ ...g, have: `${MERGED}\n원본 기준: ${hash('새')}` }), { status: '합본' });
+  assert.deepEqual(judgeGuideline({ ...g, have: `${MERGED}\n원본 기준: 없음` }), { status: '합본(원본 바뀜)', base: hash('새') });
+  assert.deepEqual(judgeGuideline({ ...g, live: null, have: `${MERGED}\n원본 기준: 없음` }), { status: '합본' });
+  assert.deepEqual([newer('7.1.0', '7.0.2'), newer('7.10', '7.9.9'), newer('1.0', '1.0.0'), newer('1.0', '1.1'), newer(null, '1.0'), newer('2.0', undefined)], [true, true, false, false, false, false]);
+  {
+    const want = { a: { version: '1.0', latest: 'x' }, b: { version: null, latest: 'x' }, c: { version: '1.0' } };
+    const say = (id, version, latest, more) => Object.values(updateNotices([{ id, version, scope: 'synced', ...more }], want, latest))[0] ?? '';
+    assert.match(say('a@synced', '1.0', { a: '2.0' }), /1\.0 → 2\.0.*sunggyu_ai_setup/); // 저장소를 먼저 고쳐야 함
+    assert.match(say('a@synced', '0.9', { a: '2.0' }), /0\.9 → 1\.0.*설정 → 플러그인/); // 저장소는 이미 새 버전
+    assert.match(say('a@synced', '0.9', { a: null }), /0\.9 → 1\.0/); // 만든 곳을 못 봐도 저장소 기준으로 알림
+    assert.match(say('a@m', '0.9', { a: '1.0' }, { scope: 'user' }), /이 대화에/);
+    assert.match(say('b@synced', '1.0', { b: '1.1' }), /1\.0 → 1\.1.*설정 → 플러그인/); // 고정하지 않는 플러그인
+    assert.equal(say('a@synced', '1.0', { a: '1.0' }) + say('a@synced', '1.0', { a: null }) + say('c@synced', '0.1', {}) + say('a@synced', '0.9', { a: '2.0' }, { enabled: false }), '');
+  }
+  const s40 = 'a'.repeat(40);
+  assert.deepEqual(catalogTools(`고정 sha \`${s40}\`\n| 스킬 | 언제 |\n| k-one | x | curl |\n| two | x | \`${RAW}/o/r/${s40}/S.md\` |`),
+    [{ name: 'k-one', url: `${RAW}/NomaDamas/k-skill/${s40}/k-one/instruction.md` }, { name: 'two', url: `${RAW}/o/r/${s40}/S.md` }]);
   assert.equal(totalCost([{}, { enabled: false }, {}], [100, null, 20]), 120);
   assert.equal(totalCost([{}, {}], [100, null]), null);
   // 데스크톱 앱처럼 manifest.json 옆에 id 이름의 폴더를 두고, 실제 이름은 plugin.json에서 읽는지 본다.
@@ -215,6 +315,7 @@ if (process.argv[2] === '--selftest') {
   console.log('selftest ok');
 } else {
   const full = process.argv[2] === '--full';
-  await main(full).catch(() => console.log(FAIL));
-  if (!full) printRecords();
+  const checking = checkGuideline();
+  await main(full, checking).catch(() => console.log(FAIL));
+  if (!full) { applyGuideline(await checking); printRecords(); } // 플러그인 목록을 못 가져와도 최신 지침은 적용한다
 }
